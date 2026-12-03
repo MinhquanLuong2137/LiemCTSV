@@ -1,5 +1,5 @@
 /**
- * LiemCTSV - Module Quét dữ liệu Chỉ đọc từ iCTSV (scraper.js v4)
+ * LiemCTSV - Module Quét dữ liệu Chỉ đọc từ iCTSV (scraper.js v5)
  * ----------------------------------------------------------------
  * Chỉ gọi các API đọc dữ liệu (GetCriteriaTypeDetails, GetActivityByUser,
  * GetActivityByCId). Tuyệt đối không ghi/sửa/xóa dữ liệu trên iCTSV.
@@ -21,13 +21,13 @@ window.LiemScraper = (function () {
       box.style.cssText =
         'position:fixed;top:16px;right:16px;z-index:2147483647;background:#fffdf9;color:#1c1917;' +
         'border:2px solid #b91c1c;padding:14px 18px;border-radius:6px;font-family:sans-serif;' +
-        'font-size:13.5px;width:360px;line-height:1.45;';
+        'font-size:13.5px;width:370px;line-height:1.5;';
       box.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-        '<span style="font-weight:800;color:#b91c1c;">LiemCTSV • Quét dữ liệu</span>' +
+        '<span style="font-weight:800;color:#b91c1c;">LiemCTSV • Quét dữ liệu (v5)</span>' +
         '<button id="liem-ctsv-close" style="border:none;background:none;color:#57534e;font-weight:700;cursor:pointer;font-size:15px;">✕</button>' +
         '</div>' +
-        '<div id="liem-ctsv-msg" style="margin-top:8px;color:#57534e;">Đang nhận diện phiên đăng nhập...</div>' +
+        '<div id="liem-ctsv-msg" style="margin-top:8px;color:#1c1917;">Đang nhận diện phiên đăng nhập...</div>' +
         '<div id="liem-ctsv-actions" style="margin-top:10px;display:none;gap:8px;flex-wrap:wrap;"></div>';
       document.body.appendChild(box);
 
@@ -44,6 +44,7 @@ window.LiemScraper = (function () {
         let userCode = '';
         let token = '';
         let signature = '';
+        let extraAuthFields = {};
 
         const extractFromObj = function (obj) {
           if (!obj || typeof obj !== 'object') return;
@@ -55,8 +56,8 @@ window.LiemScraper = (function () {
               const s = String(val || '').trim();
               if (/^20\d{6,7}$/.test(s)) userCode = s;
             }
-            if (!token && (kl === 'token' || kl === 'accesstoken' || kl === 'access_token')) {
-              if (typeof val === 'string' && val.length > 10) token = val;
+            if (!token && (kl === 'tokencode' || kl === 'token' || kl === 'accesstoken' || kl === 'access_token')) {
+              if (typeof val === 'string' && val.length > 8) token = val;
             }
             if (!signature && kl === 'signature') {
               if (typeof val === 'string' && val.length > 0) signature = val;
@@ -70,7 +71,7 @@ window.LiemScraper = (function () {
             const k = store.key(i) || '';
             const v = store.getItem(k) || '';
             const cleanV = v.replace(/^"|"$/g, '').trim();
-            if (!token && k.toLowerCase().includes('token') && cleanV.length > 10) {
+            if (!token && k.toLowerCase().includes('token') && cleanV.length > 8) {
               token = cleanV;
             }
             if (!userCode && /^20\d{6,7}$/.test(cleanV)) {
@@ -121,57 +122,97 @@ window.LiemScraper = (function () {
           return;
         }
 
+        let capturedHeaders = {};
         const buildHeaders = function () {
-          const h = { 'Content-Type': 'application/json' };
-          if (token) {
+          const h = Object.assign({ 'Content-Type': 'application/json' }, capturedHeaders);
+          if (token && !h['Authorization']) {
             h['Authorization'] = token.indexOf('Bearer') === 0 ? token : 'Bearer ' + token;
           }
           return h;
         };
 
         const postReadApi = async function (path, payload) {
-          const fullPayload = Object.assign(
+          const basePayload = Object.assign(
             {
               UserCode: userCode,
               UserName: userCode,
+              TokenCode: token || '',
               Token: token || '',
               Signature: signature || '',
             },
+            extraAuthFields,
             payload
           );
           const res = await fetch(path, {
             method: 'POST',
             credentials: 'include',
             headers: buildHeaders(),
-            body: JSON.stringify(fullPayload),
+            body: JSON.stringify(basePayload),
           });
           if (!res.ok) throw new Error('HTTP ' + res.status + ' tại ' + path);
           return await res.json();
         };
 
         setMsg('1/3: Đang tải khung tiêu chí (' + userCode + ' • ' + semester + ')...');
-        let criteriaRes = await postReadApi('/CTSV/Criteria/GetCriteriaTypeDetails', {
-          Semester: semester,
-        });
+        let criteriaRes = null;
+        try {
+          criteriaRes = await postReadApi('/CTSV/Criteria/GetCriteriaTypeDetails', {
+            Semester: semester,
+          });
+        } catch (e) {
+          criteriaRes = null;
+        }
 
-        /* Nếu API trả về rỗng do thiếu Token/Signature đặc thù của phiên, tự động bắt gói tin thật khi người dùng thao tác trên trang */
         if (!criteriaRes || !Array.isArray(criteriaRes.CriteriaTypeDetailsLst) || criteriaRes.CriteriaTypeDetailsLst.length === 0) {
           setMsg(
-            'Chưa nhận được dữ liệu tiêu chí (RespCode: ' +
-              (criteriaRes ? criteriaRes.RespCode : 'null') +
-              '). Hãy bấm chọn lại Học kỳ "' +
+            'Cổng iCTSV cần bắt phiên xác thực trực tiếp: Hãy bấm đổi sang học kỳ khác rồi chọn lại "' +
               semester +
-              '" trên trang iCTSV để LiemCTSV tự bắt phiên...'
+              '" ngay trên trang iCTSV này...'
           );
 
-          const captured = await new Promise(function (resolve, reject) {
+          criteriaRes = await new Promise(function (resolve, reject) {
             const timer = setTimeout(function () {
-              reject(new Error('Hết thời gian chờ (45s) bắt phiên từ iCTSV.'));
-            }, 45000);
+              cleanup();
+              reject(new Error('Hết thời gian chờ (60s). Hãy thử bấm lại nút này và chọn lại học kỳ trên trang.'));
+            }, 60000);
 
             const origOpen = XMLHttpRequest.prototype.open;
             const origSend = XMLHttpRequest.prototype.send;
             const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+            const origFetch = window.fetch;
+
+            const cleanup = function () {
+              clearTimeout(timer);
+              XMLHttpRequest.prototype.open = origOpen;
+              XMLHttpRequest.prototype.send = origSend;
+              XMLHttpRequest.prototype.setRequestHeader = origSetHeader;
+              window.fetch = origFetch;
+            };
+
+            const absorbReqMeta = function (rawBody, hdrs) {
+              try {
+                const parsed = typeof rawBody === 'string' ? JSON.parse(rawBody) : rawBody;
+                if (parsed && typeof parsed === 'object') {
+                  extraAuthFields = Object.assign({}, parsed);
+                  delete extraAuthFields.Semester;
+                  delete extraAuthFields.CId;
+                  delete extraAuthFields.PageNumber;
+                  delete extraAuthFields.NumberRow;
+                  delete extraAuthFields.Search;
+                  if (parsed.UserCode) userCode = parsed.UserCode;
+                  if (parsed.TokenCode) token = parsed.TokenCode;
+                  else if (parsed.Token) token = parsed.Token;
+                  if (parsed.Signature) signature = parsed.Signature;
+                }
+              } catch (e) {}
+              if (hdrs && typeof hdrs === 'object') {
+                for (const hk in hdrs) {
+                  if (hk.toLowerCase() === 'authorization') {
+                    capturedHeaders['Authorization'] = hdrs[hk];
+                  }
+                }
+              }
+            };
 
             XMLHttpRequest.prototype.open = function (method, url) {
               this._liemUrl = String(url || '');
@@ -184,23 +225,12 @@ window.LiemScraper = (function () {
             };
             XMLHttpRequest.prototype.send = function (body) {
               if (this._liemUrl && this._liemUrl.includes('GetCriteriaTypeDetails')) {
-                try {
-                  const parsed = typeof body === 'string' ? JSON.parse(body) : {};
-                  if (parsed.Token) token = parsed.Token;
-                  if (parsed.Signature) signature = parsed.Signature;
-                  if (parsed.UserCode) userCode = parsed.UserCode;
-                  if (this._liemHeaders && this._liemHeaders['Authorization']) {
-                    token = this._liemHeaders['Authorization'];
-                  }
-                } catch (e) {}
+                absorbReqMeta(body, this._liemHeaders);
                 this.addEventListener('load', function () {
                   try {
                     const data = JSON.parse(this.responseText);
                     if (data && Array.isArray(data.CriteriaTypeDetailsLst) && data.CriteriaTypeDetailsLst.length > 0) {
-                      clearTimeout(timer);
-                      XMLHttpRequest.prototype.open = origOpen;
-                      XMLHttpRequest.prototype.send = origSend;
-                      XMLHttpRequest.prototype.setRequestHeader = origSetHeader;
+                      cleanup();
                       resolve(data);
                     }
                   } catch (e) {}
@@ -208,9 +238,26 @@ window.LiemScraper = (function () {
               }
               return origSend.apply(this, arguments);
             };
-          });
 
-          criteriaRes = captured;
+            window.fetch = async function (input, init) {
+              const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
+              if (urlStr.includes('GetCriteriaTypeDetails') && init && init.body) {
+                absorbReqMeta(init.body, init.headers);
+              }
+              const resp = await origFetch.apply(this, arguments);
+              if (urlStr.includes('GetCriteriaTypeDetails')) {
+                try {
+                  const cloned = resp.clone();
+                  const data = await cloned.json();
+                  if (data && Array.isArray(data.CriteriaTypeDetailsLst) && data.CriteriaTypeDetailsLst.length > 0) {
+                    cleanup();
+                    resolve(data);
+                  }
+                } catch (e) {}
+              }
+              return resp;
+            };
+          });
         }
 
         setMsg('2/3: Đang tải toàn bộ danh sách hoạt động...');
@@ -250,6 +297,10 @@ window.LiemScraper = (function () {
             });
           });
         });
+
+        if (allCIds.length === 0) {
+          throw new Error('Danh sách tiêu chí vẫn trống (0 tiêu chí). Vui lòng thử lại.');
+        }
 
         const cidToAIds = {};
         const batchSize = 8;
