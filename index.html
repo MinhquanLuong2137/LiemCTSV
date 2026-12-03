@@ -376,6 +376,7 @@
       <button class="btn btn-secondary" onclick="loadDemoData()">Chạy thử dữ liệu mẫu</button>
       <button class="btn btn-secondary" onclick="toggleManualPaste()">Dán JSON thủ công</button>
       <button class="btn btn-secondary" onclick="copyBookmarkletCode()">Copy mã Bookmarklet</button>
+      <button class="btn btn-secondary" onclick="copyConsoleCode()">Copy lệnh Console (F12)</button>
     </div>
     <div id="manualPasteBox" class="hidden">
       <textarea id="jsonInput" placeholder="Dán chuỗi JSON xuất ra từ iCTSV vào đây..."></textarea>
@@ -460,6 +461,13 @@
   function copyBookmarkletCode() {
     navigator.clipboard.writeText(bookmarkletHref).then(() => {
       alert('Đã copy mã Bookmarklet! Hãy tạo dấu trang mới và dán mã này vào ô URL.');
+    });
+  }
+
+  function copyConsoleCode() {
+    const rawJs = bookmarkletHref.replace(/^javascript:/, '');
+    navigator.clipboard.writeText(rawJs).then(() => {
+      alert('Đã copy lệnh Console! Sang tab ctsv.hust.edu.vn, nhấn F12 -> Console, dán (Ctrl+V) và nhấn Enter.');
     });
   }
 

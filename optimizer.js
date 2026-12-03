@@ -10,13 +10,6 @@ window.LiemOptimizer = (function () {
   const MAX_TOTAL_SCORE = 100;
   const APPROVED_STATUS = 2; // UAStatus === 2: Hoạt động đã được duyệt minh chứng
 
-  /**
-   * Tính điểm tổng hợp theo quy tắc trần 3 tầng của iCTSV:
-   * Tầng 1 (Tiêu chí chi tiết CId): Mỗi tiêu chí có >= 1 hoạt động hợp lệ nhận trọn CMaxPoint.
-   * Tầng 2 (Nhóm tiêu chí CGId): Tổng điểm các tiêu chí con bị chặn bởi CGMaxPoint.
-   * Tầng 3 (Mục lớn CTId): Tổng điểm các nhóm con bị chặn bởi CTMaxPoint.
-   * Tổng toàn bảng bị chặn bởi MAX_TOTAL_SCORE (100).
-   */
   function evaluateScore(typeNodes, assignMap, origCIdByAId) {
     let total = 0;
     let keptCount = 0;
@@ -45,20 +38,16 @@ window.LiemOptimizer = (function () {
 
     total = Math.min(MAX_TOTAL_SCORE, total);
 
-    // Hàm mục tiêu: Ưu tiên điểm tổng cao nhất -> giữ nguyên vị trí cũ nhiều nhất -> dùng ít hoạt động dư thừa nhất
+    // Hàm mục tiêu: Điểm tổng cao nhất -> giữ nguyên vị trí cũ nhiều nhất -> dùng ít hoạt động dư thừa nhất
     const objective = total * 10000 + keptCount * 10 - assignMap.size;
     return { total, objective };
   }
 
-  /**
-   * Giải bài toán phân bổ hoạt động tối ưu bằng Branch & Bound (Nhánh cận)
-   */
   function solveOptimization(dataset, extraSimAIds = new Set()) {
     const types = dataset.criteriaTypes || [];
     const activities = dataset.activities || [];
     const cidToAIds = dataset.cidToAIds || {};
 
-    // 1. Lọc danh sách hoạt động hợp lệ (đã duyệt hoặc được bật giả lập)
     const validActMap = new Map();
     activities.forEach((a) => {
       if (a.UAStatus === APPROVED_STATUS || extraSimAIds.has(a.AId)) {
@@ -66,7 +55,6 @@ window.LiemOptimizer = (function () {
       }
     });
 
-    // 2. Ghi nhận trạng thái phân bổ hiện tại trên iCTSV
     const origAssignByCId = new Map();
     const origCIdByAId = new Map();
     let origTotalScore = 0;
@@ -98,7 +86,6 @@ window.LiemOptimizer = (function () {
     });
     origTotalScore = Math.min(MAX_TOTAL_SCORE, origTotalScore);
 
-    // 3. Xây dựng cây cấu trúc tiêu chí và tập ứng viên khả dụng cho từng CId
     const criteriaList = [];
     const typeNodes = types.map((ct, tIdx) => {
       const groups = (ct.CriteriaGroupDetailsLst || []).map((cg, gIdx) => {
@@ -133,7 +120,6 @@ window.LiemOptimizer = (function () {
       };
     });
 
-    // 4. Sắp xếp thứ tự ưu tiên ứng viên (ưu tiên giữ chỗ cũ, sau đó đến hoạt động ít lựa chọn)
     const actDegree = new Map();
     criteriaList.forEach((c) => {
       c.availActs.forEach((aid) => {
@@ -155,7 +141,6 @@ window.LiemOptimizer = (function () {
       (a, b) => a.tIdx - b.tIdx || a.gIdx - b.gIdx || b.maxPoint - a.maxPoint
     );
 
-    // Tính cận trên điểm tối đa còn lại để cắt tỉa nhánh thừa
     const suffixUpperBound = new Array(activeCriteria.length + 1).fill(0);
     for (let i = activeCriteria.length - 1; i >= 0; i--) {
       const tCap = new Map();
@@ -176,7 +161,6 @@ window.LiemOptimizer = (function () {
       suffixUpperBound[i] = sum;
     }
 
-    // 5. Khởi tạo nghiệm ban đầu từ phân bổ gốc hợp lệ
     const usedActs = new Set();
     const currentAssign = new Map();
 
@@ -261,51 +245,48 @@ window.LiemOptimizer = (function () {
     };
   }
 
-  /**
-   * Dữ liệu mẫu để chạy kiểm thử giao diện và thuật toán
-   */
   function getDemoData() {
     return {
-      semester: '2026-1 (Mẫu thử)',
+      semester: '2026-1 (Mẫu thử đầy đủ)',
       criteriaTypes: [
         {
           CTId: 6,
-          CTName: 'I. Chấp hành pháp luật và nội quy, quy chế',
+          CTName: 'I. Chấp hành pháp luật và nội quy, quy chế của nhà trường',
           CTMaxPoint: 25,
           CriteriaGroupDetailsLst: [
             {
               CGId: 17,
-              CGName: '1. Chấp hành quy định pháp luật',
+              CGName: '1. Chấp hành các quy định của pháp luật đối với công dân',
               CGMaxPoint: 15,
               UserCriteriaDetailsLst: [
-                { CId: 114, CName: 'Tìm hiểu pháp luật Nhà nước', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15931 }] },
-                { CId: 116, CName: 'Khai báo thông tin cư trú', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15879 }] },
+                { CId: 114, CName: 'Hiểu biết và chấp hành pháp luật Nhà nước, nơi cư trú', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15931 }] },
+                { CId: 116, CName: 'Khai báo thông tin liên lạc và nơi cư trú', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15879 }] },
               ],
             },
             {
               CGId: 18,
-              CGName: '2. Chấp hành nội quy Đại học',
+              CGName: '2. Chấp hành nội quy, quy chế của Đại học',
               CGMaxPoint: 15,
               UserCriteriaDetailsLst: [
-                { CId: 117, CName: 'Tham gia Họp lớp thường kỳ', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15933 }] },
-                { CId: 118, CName: 'Kiểm tra quy chế sinh viên', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15963 }] },
+                { CId: 117, CName: 'Tham gia Họp lớp thường kỳ do Trường/Khoa tổ chức', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15933 }] },
+                { CId: 118, CName: 'Nắm vững quy định và quy chế của nhà trường', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15963 }] },
               ],
             },
           ],
         },
         {
           CTId: 7,
-          CTName: 'II. Trách nhiệm, tinh thần trong học tập',
+          CTName: 'II. Trách nhiệm, tinh thần và thái độ trong học tập',
           CTMaxPoint: 20,
           CriteriaGroupDetailsLst: [
             {
               CGId: 19,
-              CGName: '1. Thái độ tham gia hoạt động học tập',
+              CGName: '1. Trách nhiệm và thái độ tham gia hoạt động học tập',
               CGMaxPoint: 15,
               UserCriteriaDetailsLst: [
-                { CId: 120, CName: 'Xây dựng kế hoạch học tập', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15886 }] },
-                { CId: 123, CName: 'Tham gia hoạt động hướng nghiệp, việc làm', CMaxPoint: 3, UserCriteriaActivityLst: [] },
-                { CId: 125, CName: 'Xây dựng Portfolio cá nhân', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15921 }] },
+                { CId: 120, CName: 'Có kế hoạch học tập và rèn luyện phù hợp', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15886 }] },
+                { CId: 123, CName: 'Tham gia hoạt động hướng nghiệp, tìm kiếm việc làm', CMaxPoint: 3, UserCriteriaActivityLst: [] },
+                { CId: 125, CName: 'Chủ động xây dựng và cập nhật Portfolio cá nhân', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15921 }] },
               ],
             },
           ],
@@ -317,47 +298,48 @@ window.LiemOptimizer = (function () {
           CriteriaGroupDetailsLst: [
             {
               CGId: 22,
-              CGName: '1. Văn hóa, văn nghệ, thể thao',
+              CGName: '1. Rèn luyện về chính trị, xã hội, văn hóa, thể thao',
               CGMaxPoint: 15,
               UserCriteriaDetailsLst: [
-                { CId: 134, CName: 'Cổ vũ phong trào văn hóa, thể thao', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15913 }] },
-                { CId: 136, CName: 'Tham gia sự kiện văn hóa, văn nghệ', CMaxPoint: 6, UserCriteriaActivityLst: [] },
-                { CId: 137, CName: 'Tham gia giải thể thao', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15880 }] },
+                { CId: 134, CName: 'Tham gia cổ vũ các hoạt động phong trào văn hóa, thể thao', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15913 }] },
+                { CId: 136, CName: 'Tham gia các cuộc thi/sự kiện văn hóa, văn nghệ', CMaxPoint: 6, UserCriteriaActivityLst: [] },
+                { CId: 137, CName: 'Tham gia các giải thể thao chính thức', CMaxPoint: 6, UserCriteriaActivityLst: [{ AId: 15880 }] },
               ],
             },
             {
               CGId: 23,
-              CGName: '2. Hoạt động công ích, tình nguyện',
+              CGName: '2. Hoạt động công ích, tình nguyện, công tác xã hội',
               CGMaxPoint: 12,
               UserCriteriaDetailsLst: [
-                { CId: 140, CName: 'Khảo sát thông tin Đại học', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15891 }] },
-                { CId: 143, CName: 'Hiến máu nhân đạo', CMaxPoint: 6, UserCriteriaActivityLst: [] },
-                { CId: 144, CName: 'Tìm hiểu bản sắc văn hóa', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15899 }] },
+                { CId: 140, CName: 'Tham gia hoạt động khảo sát thông tin do Đại học thực hiện', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15891 }] },
+                { CId: 143, CName: 'Tham gia hiến máu nhân đạo', CMaxPoint: 6, UserCriteriaActivityLst: [] },
+                { CId: 144, CName: 'Tìm hiểu bản sắc văn hóa dân tộc, văn hóa trường học', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15899 }] },
               ],
             },
             {
               CGId: 24,
-              CGName: '3. Tuyên truyền phòng chống tệ nạn',
+              CGName: '3. Tuyên truyền, phòng chống tội phạm và tệ nạn xã hội',
               CGMaxPoint: 6,
               UserCriteriaDetailsLst: [
-                { CId: 146, CName: 'Bảo vệ cảnh quan, môi trường', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15882 }] },
+                { CId: 146, CName: 'Tham gia bảo vệ cảnh quan, môi trường, nếp sống văn minh', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 16014 }] },
               ],
             },
           ],
         },
         {
           CTId: 9,
-          CTName: 'IV. Ý thức công dân trong quan hệ cộng đồng',
+          CTName: 'IV. Điểm ý thức công dân trong quan hệ cộng đồng',
           CTMaxPoint: 15,
           CriteriaGroupDetailsLst: [
             {
               CGId: 25,
-              CGName: '1. Tuyên truyền chủ trương, chính sách',
+              CGName: '1. Tuyên truyền chủ trương, chính sách, pháp luật',
               CGMaxPoint: 12,
               UserCriteriaDetailsLst: [
                 { CId: 149, CName: 'Hành động tích cực trên không gian mạng', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15887 }] },
-                { CId: 150, CName: 'Tuyên truyền đường lối Đảng, Nhà nước', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15937 }] },
-                { CId: 153, CName: 'Xây dựng hình ảnh SV Bách khoa với doanh nghiệp', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15969 }] },
+                { CId: 150, CName: 'Tuyên truyền đường lối Đảng, pháp luật Nhà nước', CMaxPoint: 3, UserCriteriaActivityLst: [{ AId: 15937 }] },
+                { CId: 151, CName: 'Phổ biến chủ trương của Đảng, chính sách, pháp luật Nhà nước', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15882 }] },
+                { CId: 153, CName: 'Xây dựng tốt hình ảnh SV Bách khoa với doanh nghiệp', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15969 }] },
               ],
             },
           ],
@@ -369,10 +351,10 @@ window.LiemOptimizer = (function () {
           CriteriaGroupDetailsLst: [
             {
               CGId: 29,
-              CGName: '1. Thành tích học tập, NCKH',
+              CGName: '1. Thành tích học tập, NCKH, khởi nghiệp',
               CGMaxPoint: 15,
               UserCriteriaDetailsLst: [
-                { CId: 171, CName: 'Đạt học tập Giỏi, rèn luyện Tốt kỳ trước', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15941 }] },
+                { CId: 171, CName: 'Đạt học tập Giỏi (GPA >= 3.2), rèn luyện Tốt kỳ trước', CMaxPoint: 4, UserCriteriaActivityLst: [{ AId: 15941 }] },
               ],
             },
           ],
@@ -384,19 +366,19 @@ window.LiemOptimizer = (function () {
         { AId: 15933, AName: 'Họp lớp kỳ 2026.1', UAStatus: 2 },
         { AId: 15963, AName: 'Kiểm tra quy chế K71 và kỳ 2026.1', UAStatus: 2 },
         { AId: 15886, AName: 'Xây dựng kế hoạch học tập phù hợp kỳ 2026.1', UAStatus: 2 },
-        { AId: 15921, AName: '[2026.1] Chủ động xây dựng Portfolio cá nhân', UAStatus: 2 },
-        { AId: 15913, AName: 'Hust Club Day và Chào tân sinh viên K71', UAStatus: 2 },
-        { AId: 15880, AName: 'Giải chạy 10000 bước chân vì sức khỏe lần thứ 12', UAStatus: 2 },
+        { AId: 15921, AName: '[2026.1] Chủ động xây dựng Lộ trình học tập và Portfolio cá nhân', UAStatus: 2 },
+        { AId: 15913, AName: 'Sinh viên tham gia ngày hội Hust Club Day và Chào tân SV K71', UAStatus: 2 },
+        { AId: 15880, AName: 'Giải chạy “10000 bước chân vì sức khoẻ mỗi ngày” lần thứ 12', UAStatus: 2 },
         { AId: 15891, AName: 'Khảo sát trực tuyến điều tra DLXH', UAStatus: 2 },
-        { AId: 15899, AName: 'Khai mạc Festival Ngày hội xe điện & Green voice', UAStatus: 2 },
-        { AId: 15882, AName: '[2026.1] Tích cực sử dụng phương tiện công cộng', UAStatus: 2 },
-        { AId: 15887, AName: '2026.1. Mỗi ngày hiểu thêm - Mỗi bước vững hơn', UAStatus: 2 },
+        { AId: 15899, AName: 'Lễ khai mạc Festival Ngày hội xe điện & Green voice', UAStatus: 2 },
+        { AId: 15882, AName: '[2026.1] Sinh viên tích cực sử dụng phương tiện giao thông công cộng', UAStatus: 2 },
+        { AId: 15887, AName: '2026.1. MỖI NGÀY HIỂU THÊM – MỖI BƯỚC VỮNG HƠN', UAStatus: 2 },
         { AId: 15937, AName: 'Hoàn thành 2 cuộc thi Nghị quyết Đại hội XIV & Đoàn XIII', UAStatus: 2 },
         { AId: 15969, AName: 'SEKISHO JOB FAIR 2026', UAStatus: 2 },
-        { AId: 15941, AName: 'Đạt học tập Giỏi, rèn luyện Tốt kỳ 2025.2', UAStatus: 2 },
-        { AId: 16014, AName: 'Hướng dẫn lái xe an toàn & Yamaha Campus Tour 2026 (Bị sót)', UAStatus: 2 },
-        { AId: 16040, AName: 'Ngày hội hướng nghiệp Career Day 2026', UAStatus: 1 },
-        { AId: 16044, AName: 'Hiến máu nhân đạo tại phường Vĩnh Tuy', UAStatus: 1 },
+        { AId: 15941, AName: 'Sinh viên đạt kết quả học tập Giỏi, rèn luyện Tốt kỳ 2025.2', UAStatus: 2 },
+        { AId: 16014, AName: 'Hướng dẫn lái xe an toàn kết hợp Yamaha Campus Tour 2026', UAStatus: 2 },
+        { AId: 16040, AName: 'Ngày hội hướng nghiệp Career Day 2026 (Chờ duyệt)', UAStatus: 1 },
+        { AId: 16044, AName: 'Hiến máu nhân đạo tại phường Vĩnh Tuy (Chờ duyệt)', UAStatus: 1 },
       ],
       cidToAIds: {
         114: [15931],
@@ -412,9 +394,10 @@ window.LiemOptimizer = (function () {
         140: [15891],
         143: [16044],
         144: [15899],
-        146: [15882],
+        146: [16014, 15882],
         149: [15887],
         150: [15937],
+        151: [15882],
         153: [15969, 16040],
         171: [15941],
       },
