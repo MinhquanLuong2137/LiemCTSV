@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiemCTSV — Tối ưu Điểm Rèn Luyện HUST</title>
+  <style>
+    :root {
+      --red: #b91c1c;
+      --red-dark: #991b1b;
+      --red-soft: #fdf2f2;
+      --red-border: #f5c2c2;
+      --ivory-bg: #faf7f2;
+      --ivory-card: #fffdf9;
+      --ivory-subtle: #f3ede2;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --border: #dfd6c7;
+      --ok-text: #166534;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --warn-text: #9a3412;
+      --warn-bg: #fff7ed;
+      --warn-border: #fed7aa;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      box-shadow: none !important;
+      text-shadow: none !important;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--ivory-bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      background-color: var(--red);
+      color: #fffdf9;
+      border-bottom: 2px solid var(--red-dark);
+      padding: 20px 24px;
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 13px;
+      color: #fee2e2;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 56px;
+    }
+
+    .card {
+      background-color: var(--ivory-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--red);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .step-box {
+      background-color: var(--ivory-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+    }
+
+    .step-box strong {
+      color: var(--red);
+    }
+
+    .step-box a {
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    code {
+      background-color: var(--ivory-card);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      text-decoration: none;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .btn-primary {
+      background-color: var(--red);
+      color: #fffdf9;
+      border-color: var(--red-dark);
+      cursor: grab;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--red-dark);
+    }
+
+    .btn-secondary {
+      background-color: var(--ivory-card);
+      color: var(--ink);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--ivory-subtle);
+      border-color: #c7bba8;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background-color: var(--ivory-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+
+    .stat-card.highlight {
+      background-color: var(--red-soft);
+      border-color: var(--red-border);
+    }
+
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      margin-top: 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+      font-size: 12.5px;
+      margin-top: 4px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .badge-add {
+      background-color: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
+    }
+
+    .badge-move {
+      background-color: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: var(--warn-border);
+    }
+
+    .badge-sim {
+      background-color: var(--red-soft);
+      color: var(--red);
+      border-color: var(--red-border);
+    }
+
+    .badge-keep {
+      background-color: var(--ivory-subtle);
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background-color: var(--ivory-subtle);
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .type-block {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      background-color: var(--ivory-card);
+    }
+
+    .type-header {
+      background-color: var(--red-soft);
+      border-bottom: 1px solid var(--red-border);
+      color: var(--red-dark);
+      padding: 11px 14px;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .group-header {
+      background-color: var(--ivory-subtle);
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--ink);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sim-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 10px;
+    }
+
+    .sim-item {
+      border: 1px solid var(--border);
+      background-color: var(--ivory-bg);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .sim-item:hover {
+      border-color: var(--red);
+      background-color: var(--red-soft);
+    }
+
+    .sim-item input {
+      margin-top: 3px;
+      accent-color: var(--red);
+      cursor: pointer;
+    }
+
+    textarea {
+      width: 100%;
+      height: 110px;
+      border: 1px solid var(--border);
+      background-color: var(--ivory-bg);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <h1>LiemCTSV</h1>
+    <p>Công cụ tối ưu hóa phân bổ Điểm Rèn Luyện HUST (iCTSV)</p>
+  </div>
+</header>
+
+<div class="container">
+  <!-- BƯỚC 1: LẤY DỮ LIỆU -->
+  <div class="card">
+    <h2>1. Kết nối dữ liệu từ iCTSV</h2>
+    <div class="steps">
+      <div class="step-box">
+        <strong>Bước 1:</strong> Kéo nút đỏ bên dưới thả lên <b>Thanh dấu trang</b> của trình duyệt (nhấn <code>Ctrl + Shift + B</code> để bật thanh dấu trang).
+      </div>
+      <div class="step-box">
+        <strong>Bước 2:</strong> Mở <a href="https://ctsv.hust.edu.vn" target="_blank" rel="noopener">ctsv.hust.edu.vn</a>, đăng nhập và mở mục <b>Điểm rèn luyện</b> của kỳ cần tính.
+      </div>
+      <div class="step-box">
+        <strong>Bước 3:</strong> Bấm dấu trang <b>"LiemCTSV • Tối ưu ĐRL"</b>. Dữ liệu chỉ đọc được quét cục bộ và mở lại tại trang này.
+      </div>
+    </div>
+    <div class="toolbar">
+      <a id="bookmarkletLink" class="btn btn-primary" href="#">LiemCTSV • Tối ưu ĐRL</a>
+      <button class="btn btn-secondary" onclick="loadDemoData()">Chạy thử dữ liệu mẫu</button>
+      <button class="btn btn-secondary" onclick="toggleManualPaste()">Dán JSON thủ công</button>
+      <button class="btn btn-secondary" onclick="copyBookmarkletCode()">Copy mã Bookmarklet</button>
+    </div>
+    <div id="manualPasteBox" class="hidden">
+      <textarea id="jsonInput" placeholder="Dán chuỗi JSON xuất ra từ iCTSV vào đây..."></textarea>
+      <button class="btn btn-secondary" style="margin-top:8px" onclick="importManualJson()">Phân tích dữ liệu</button>
+    </div>
+  </div>
+
+  <!-- KẾT QUẢ TỐI ƯU -->
+  <div id="resultSection" class="hidden">
+    <div class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-label">Điểm hiện tại trên iCTSV</div>
+        <div class="stat-value" id="origScore">0</div>
+        <div class="stat-sub" id="semesterLabel">Học kỳ: -</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-label" style="color:var(--red)">Điểm tối ưu LiemCTSV</div>
+        <div class="stat-value" style="color:var(--red)" id="optScore">0</div>
+        <div class="stat-sub" id="diffScore" style="color:var(--red); font-weight:700;">+0 điểm</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Hoạt động đã duyệt / Tổng</div>
+        <div class="stat-value" id="actCount">0 / 0</div>
+        <div class="stat-sub" id="actionCount">0 thao tác cần chỉnh sửa</div>
+      </div>
+    </div>
+
+    <!-- GIẢ LẬP HOẠT ĐỘNG -->
+    <div class="card" id="simCard">
+      <h2>2. Giả lập hoạt động chờ duyệt minh chứng</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        Tích chọn các hoạt động đang chờ duyệt (<code>UAStatus = 1</code>) để tính trước mức điểm tối ưu nếu được công nhận:
+      </p>
+      <div class="sim-list" id="simList"></div>
+    </div>
+
+    <!-- DANH SÁCH THAO TÁC -->
+    <div class="card">
+      <h2>3. Hướng dẫn điều chỉnh trên iCTSV</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        Ưu tiên giữ nguyên các hoạt động đã đúng chỗ để giảm tối đa số lần thao tác thủ công:
+      </p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:120px;">Trạng thái</th>
+              <th>Hoạt động</th>
+              <th>Vị trí cũ trên iCTSV</th>
+              <th>Vị trí tối ưu mới</th>
+              <th style="width:85px;">Điểm TC</th>
+            </tr>
+          </thead>
+          <tbody id="actionTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CHI TIẾT 3 TẦNG -->
+    <div class="card">
+      <h2>4. Bảng phân bổ chi tiết theo khung tiêu chí</h2>
+      <div id="criteriaBreakdown"></div>
+    </div>
+  </div>
+
+  <footer>
+    LiemCTSV • Xử lý hoàn toàn trên trình duyệt (Client-side), không lưu trữ dữ liệu sinh viên.
+  </footer>
+</div>
+
+<!-- Tách riêng 2 module độc lập để dễ bảo trì -->
+<script src="./optimizer.js"></script>
+<script src="./scraper.js"></script>
+<script>
+  let currentDataset = null;
+  let simulatedAIds = new Set();
+
+  // Khởi tạo nút Bookmarklet từ scraper.js
+  const bookmarkletHref = window.LiemScraper.buildBookmarkletUrl();
+  document.getElementById('bookmarkletLink').href = bookmarkletHref;
+
+  function copyBookmarkletCode() {
+    navigator.clipboard.writeText(bookmarkletHref).then(() => {
+      alert('Đã copy mã Bookmarklet! Hãy tạo dấu trang mới và dán mã này vào ô URL.');
+    });
+  }
+
+  function toggleManualPaste() {
+    document.getElementById('manualPasteBox').classList.toggle('hidden');
+  }
+
+  function importManualJson() {
+    try {
+      const raw = document.getElementById('jsonInput').value.trim();
+      const data = JSON.parse(raw);
+      initAppWithData(data);
+    } catch (e) {
+      alert('Chuỗi JSON không hợp lệ: ' + e.message);
+    }
+  }
+
+  function loadDemoData() {
+    initAppWithData(window.LiemOptimizer.getDemoData());
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const hashData = window.LiemScraper.decodeHashData(window.location.hash);
+    if (hashData) {
+      initAppWithData(hashData);
+    }
+  });
+
+  function initAppWithData(data) {
+    currentDataset = data;
+    simulatedAIds = new Set();
+    renderSimulator();
+    recomputeAndRender();
+  }
+
+  function renderSimulator() {
+    const simList = document.getElementById('simList');
+    const simCard = document.getElementById('simCard');
+    const pending = (currentDataset.activities || []).filter(a => a.UAStatus !== 2);
+
+    if (pending.length === 0) {
+      simCard.classList.add('hidden');
+      return;
+    }
+    simCard.classList.remove('hidden');
+    simList.innerHTML = pending.map(a => `
+      <label class="sim-item">
+        <input type="checkbox" ${simulatedAIds.has(a.AId) ? 'checked' : ''} onchange="toggleSimActivity(${a.AId}, this.checked)" />
+        <div>
+          <div style="font-weight:600;">${escapeHtml(a.AName)}</div>
+          <div style="color:var(--muted); font-size:12px;">Mã: ${a.AId} • ${escapeHtml(a.AType || 'Hoạt động')}</div>
+        </div>
+      </label>
+    `).join('');
+  }
+
+  function toggleSimActivity(aid, checked) {
+    if (checked) simulatedAIds.add(aid);
+    else simulatedAIds.delete(aid);
+    recomputeAndRender();
+  }
+
+  function recomputeAndRender() {
+    const res = window.LiemOptimizer.solveOptimization(currentDataset, simulatedAIds);
+    document.getElementById('resultSection').classList.remove('hidden');
+
+    document.getElementById('origScore').textContent = res.origTotalScore + ' đ';
+    document.getElementById('optScore').textContent = res.bestScore + ' đ';
+    document.getElementById('semesterLabel').textContent = 'Học kỳ: ' + (currentDataset.semester || '2026-1');
+
+    const diff = res.bestScore - res.origTotalScore;
+    document.getElementById('diffScore').textContent =
+      diff > 0 ? `+${diff} điểm so với hệ thống tự chấm` : 'Đã đạt điểm tối đa với dữ liệu hiện tại';
+
+    const criteriaById = new Map();
+    res.criteriaList.forEach(c => criteriaById.set(c.cid, c));
+
+    const actions = [];
+    res.bestAssign.forEach((aid, newCid) => {
+      const act = res.validActMap.get(aid);
+      const oldCid = res.origCIdByAId.get(aid);
+      const newCrit = criteriaById.get(newCid);
+      const oldCrit = oldCid ? criteriaById.get(oldCid) : null;
+      const isSim = simulatedAIds.has(aid);
+
+      let kind = 'keep';
+      if (isSim) kind = 'sim';
+      else if (!oldCid) kind = 'add';
+      else if (oldCid !== newCid) kind = 'move';
+
+      actions.push({ kind, act, oldCrit, newCrit });
+    });
+
+    const order = { add: 1, move: 2, sim: 3, keep: 4 };
+    actions.sort((a, b) => order[a.kind] - order[b.kind]);
+
+    const changesCount = actions.filter(x => x.kind === 'add' || x.kind === 'move').length;
+    document.getElementById('actCount').textContent = `${res.validActMap.size} / ${(currentDataset.activities || []).length}`;
+    document.getElementById('actionCount').textContent = `${changesCount} thao tác cần chỉnh trên iCTSV`;
+
+    const tbody = document.getElementById('actionTableBody');
+    tbody.innerHTML = actions.map(item => {
+      let badgeHtml = '';
+      if (item.kind === 'add') badgeHtml = '<span class="badge badge-add">+ Thêm mới</span>';
+      else if (item.kind === 'move') badgeHtml = '<span class="badge badge-move">⇄ Chuyển mục</span>';
+      else if (item.kind === 'sim') badgeHtml = '<span class="badge badge-sim">★ Giả lập</span>';
+      else badgeHtml = '<span class="badge badge-keep">✓ Giữ nguyên</span>';
+
+      return `
+        <tr style="${item.kind === 'keep' ? 'opacity:0.72;' : 'background-color:var(--red-soft);'}">
+          <td>${badgeHtml}</td>
+          <td><b>${escapeHtml(item.act.AName)}</b><br><span style="font-size:12px;color:var(--muted);">AId: ${item.act.AId}</span></td>
+          <td>${item.oldCrit ? `[${item.oldCrit.cid}] ${escapeHtml(item.oldCrit.cname)}` : '<i style="color:var(--muted)">Chưa được gán</i>'}</td>
+          <td><b>[${item.newCrit.cid}]</b> ${escapeHtml(item.newCrit.cname)}</td>
+          <td><b>+${item.newCrit.maxPoint} đ</b></td>
+        </tr>
+      `;
+    }).join('');
+
+    const breakdown = document.getElementById('criteriaBreakdown');
+    breakdown.innerHTML = res.typeNodes.map(t => {
+      let tOptSum = 0;
+      let tOrigSum = 0;
+
+      const groupsHtml = t.groups.map(g => {
+        let gOptSum = 0;
+        let gOrigSum = 0;
+
+        const leavesHtml = g.leaves.map(c => {
+          const origIds = res.origAssignByCId.get(c.cid) || [];
+          const optAid = res.bestAssign.get(c.cid);
+          const origPt = origIds.length > 0 ? c.maxPoint : 0;
+          const optPt = optAid !== undefined ? c.maxPoint : 0;
+
+          gOrigSum += origPt;
+          gOptSum += optPt;
+
+          const optAct = optAid !== undefined ? res.validActMap.get(optAid) : null;
+          return `
+            <tr>
+              <td style="width:65px; color:var(--muted);">#${c.cid}</td>
+              <td>${escapeHtml(c.cname)}</td>
+              <td>${optAct ? `<span style="color:var(--red); font-weight:600;">${escapeHtml(optAct.AName)}</span>` : '<span style="color:#a8a29e;">—</span>'}</td>
+              <td style="width:85px; text-align:right;">${origPt} / ${c.maxPoint}</td>
+              <td style="width:85px; text-align:right; font-weight:700; color:${optPt > origPt ? 'var(--ok-text)' : 'inherit'};">${optPt} / ${c.maxPoint}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const cappedGOrig = Math.min(g.maxPoint, gOrigSum);
+        const cappedGOpt = Math.min(g.maxPoint, gOptSum);
+        tOrigSum += cappedGOrig;
+        tOptSum += cappedGOpt;
+
+        return `
+          <div class="group-header">
+            <span>${escapeHtml(g.cgname)}</span>
+            <span>Nhóm: ${cappedGOrig} → <b>${cappedGOpt} / ${g.maxPoint} đ</b></span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>CId</th>
+                <th>Tiêu chí chi tiết</th>
+                <th>Hoạt động được xếp tối ưu</th>
+                <th style="text-align:right;">Cũ</th>
+                <th style="text-align:right;">Tối ưu</th>
+              </tr>
+            </thead>
+            <tbody>${leavesHtml}</tbody>
+          </table>
+        `;
+      }).join('');
+
+      const cappedTOrig = Math.min(t.maxPoint, tOrigSum);
+      const cappedTOpt = Math.min(t.maxPoint, tOptSum);
+
+      return `
+        <div class="type-block">
+          <div class="type-header">
+            <span>${escapeHtml(t.ctname)}</span>
+            <span style="white-space:nowrap;">Mục lớn: ${cappedTOrig} → <b>${cappedTOpt} / ${t.maxPoint} đ</b></span>
+          </div>
+          ${groupsHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+</script>
+</body>
+</html>
