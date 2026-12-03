@@ -1,5 +1,5 @@
 # LiemCTSV — Công cụ tối ưu hóa Điểm Rèn Luyện HUST
-
+### Truy cập link: https://minhquanluong2137.github.io/LiemCTSV/
 **LiemCTSV** là ứng dụng web chạy hoàn toàn trên trình duyệt (client-side), hỗ trợ sinh viên Đại học Bách khoa Hà Nội (HUST) tự động đối chiếu toàn bộ hoạt động trên cổng **iCTSV** (`ctsv.hust.edu.vn`) và tìm phương án phân bổ hoạt động vào các tiêu chí để đạt **tổng điểm rèn luyện cao nhất** theo quy định hiện hành (kì 20261).
 
 ---
