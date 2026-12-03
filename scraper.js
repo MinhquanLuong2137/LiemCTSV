@@ -1,17 +1,15 @@
 /**
- * LiemCTSV - Module Quét dữ liệu Chỉ đọc từ iCTSV (scraper.js)
- * -------------------------------------------------------------
+ * LiemCTSV - Module Quét dữ liệu Chỉ đọc từ iCTSV (scraper.js v4)
+ * ----------------------------------------------------------------
  * Chỉ gọi các API đọc dữ liệu (GetCriteriaTypeDetails, GetActivityByUser,
  * GetActivityByCId). Tuyệt đối không ghi/sửa/xóa dữ liệu trên iCTSV.
  */
 
 window.LiemScraper = (function () {
   function buildBookmarkletUrl(targetAppUrl) {
-    /* Lưu ý: Tuyệt đối KHÔNG dùng comment // bên trong hàm scraperRoutine
-       vì trình duyệt sẽ nén bookmarklet thành 1 dòng khi lưu. */
     const scraperRoutine = async function (APP_URL) {
       if (!location.hostname.includes('ctsv.hust.edu.vn')) {
-        alert('Vui lòng mở trang ctsv.hust.edu.vn (mục Điểm rèn luyện) trước khi bấm dấu trang LiemCTSV!');
+        alert('Vui lòng mở trang ctsv.hust.edu.vn (mục Điểm rèn luyện) trước khi chạy LiemCTSV!');
         return;
       }
 
@@ -23,7 +21,7 @@ window.LiemScraper = (function () {
       box.style.cssText =
         'position:fixed;top:16px;right:16px;z-index:2147483647;background:#fffdf9;color:#1c1917;' +
         'border:2px solid #b91c1c;padding:14px 18px;border-radius:6px;font-family:sans-serif;' +
-        'font-size:13.5px;width:350px;line-height:1.45;';
+        'font-size:13.5px;width:360px;line-height:1.45;';
       box.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:center;">' +
         '<span style="font-weight:800;color:#b91c1c;">LiemCTSV • Quét dữ liệu</span>' +
@@ -45,18 +43,43 @@ window.LiemScraper = (function () {
       try {
         let userCode = '';
         let token = '';
+        let signature = '';
+
+        const extractFromObj = function (obj) {
+          if (!obj || typeof obj !== 'object') return;
+          for (const k in obj) {
+            if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+            const val = obj[k];
+            const kl = k.toLowerCase();
+            if (!userCode && (kl === 'usercode' || kl === 'username' || kl === 'mssv')) {
+              const s = String(val || '').trim();
+              if (/^20\d{6,7}$/.test(s)) userCode = s;
+            }
+            if (!token && (kl === 'token' || kl === 'accesstoken' || kl === 'access_token')) {
+              if (typeof val === 'string' && val.length > 10) token = val;
+            }
+            if (!signature && kl === 'signature') {
+              if (typeof val === 'string' && val.length > 0) signature = val;
+            }
+            if (val && typeof val === 'object') extractFromObj(val);
+          }
+        };
 
         const scanStorage = function (store) {
           for (let i = 0; i < store.length; i++) {
-            const k = store.key(i);
+            const k = store.key(i) || '';
             const v = store.getItem(k) || '';
-            if (!token && k.toLowerCase().includes('token')) {
-              token = v.replace(/^"|"$/g, '');
+            const cleanV = v.replace(/^"|"$/g, '').trim();
+            if (!token && k.toLowerCase().includes('token') && cleanV.length > 10) {
+              token = cleanV;
             }
-            if (!userCode) {
-              const m = v.match(/"(?:UserCode|UserName|userCode|userName)"\s*:\s*"(\d{7,10})"/);
-              if (m) userCode = m[1];
-              else if (/^\d{7,10}$/.test(v.replace(/^"|"$/g, ''))) userCode = v.replace(/^"|"$/g, '');
+            if (!userCode && /^20\d{6,7}$/.test(cleanV)) {
+              userCode = cleanV;
+            }
+            if (cleanV.startsWith('{') || cleanV.startsWith('[')) {
+              try {
+                extractFromObj(JSON.parse(cleanV));
+              } catch (e) {}
             }
           }
         };
@@ -67,19 +90,20 @@ window.LiemScraper = (function () {
         if (!userCode && token && token.split('.').length === 3) {
           try {
             const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-            const cand = payload.UserName || payload.UserCode || payload.unique_name || payload.sub || '';
-            if (/^\d{7,10}$/.test(String(cand))) userCode = String(cand);
+            extractFromObj(payload);
           } catch (e) {}
         }
 
         if (!userCode) {
-          const bodyMatch = document.body.innerText.match(/20\d{6,7}/);
+          const bodyMatch = document.body.innerText.match(/\b20\d{6,7}\b/);
           if (bodyMatch) userCode = bodyMatch[0];
         }
+
+        userCode = (prompt('Xác nhận MSSV của bạn:', userCode || '') || '').trim();
         if (!userCode) {
-          userCode = prompt('Nhập MSSV của bạn:', '') || '';
+          box.remove();
+          return;
         }
-        if (!userCode) throw new Error('Không xác định được MSSV.');
 
         let semester = '';
         document.querySelectorAll('select, input, span, div').forEach(function (el) {
@@ -88,40 +112,105 @@ window.LiemScraper = (function () {
           if (/^20\d{2}-[123]$/.test(val)) semester = val;
         });
         if (!semester) {
-          const mSem = document.body.innerText.match(/(20\d{2})[.-]([123])/);
+          const mSem = document.body.innerText.match(/\b(20\d{2})[.-]([123])\b/);
           if (mSem) semester = mSem[1] + '-' + mSem[2];
         }
-        semester = prompt('Xác nhận học kỳ cần tối ưu (VD: 2026-1):', semester || '2026-1');
+        semester = (prompt('Xác nhận học kỳ cần tối ưu (VD: 2026-1):', semester || '2026-1') || '').trim();
         if (!semester) {
           box.remove();
           return;
         }
 
-        const headers = { 'Content-Type': 'application/json' };
-        if (token) {
-          headers['Authorization'] = token.indexOf('Bearer') === 0 ? token : 'Bearer ' + token;
-        }
+        const buildHeaders = function () {
+          const h = { 'Content-Type': 'application/json' };
+          if (token) {
+            h['Authorization'] = token.indexOf('Bearer') === 0 ? token : 'Bearer ' + token;
+          }
+          return h;
+        };
 
         const postReadApi = async function (path, payload) {
+          const fullPayload = Object.assign(
+            {
+              UserCode: userCode,
+              UserName: userCode,
+              Token: token || '',
+              Signature: signature || '',
+            },
+            payload
+          );
           const res = await fetch(path, {
             method: 'POST',
             credentials: 'include',
-            headers: headers,
-            body: JSON.stringify(payload),
+            headers: buildHeaders(),
+            body: JSON.stringify(fullPayload),
           });
           if (!res.ok) throw new Error('HTTP ' + res.status + ' tại ' + path);
           return await res.json();
         };
 
         setMsg('1/3: Đang tải khung tiêu chí (' + userCode + ' • ' + semester + ')...');
-        const criteriaRes = await postReadApi('/CTSV/Criteria/GetCriteriaTypeDetails', {
-          UserCode: userCode,
-          UserName: userCode,
+        let criteriaRes = await postReadApi('/CTSV/Criteria/GetCriteriaTypeDetails', {
           Semester: semester,
         });
 
-        if (!criteriaRes || !criteriaRes.CriteriaTypeDetailsLst) {
-          throw new Error('Không tải được khung tiêu chí. Hãy kiểm tra lại trạng thái đăng nhập iCTSV.');
+        /* Nếu API trả về rỗng do thiếu Token/Signature đặc thù của phiên, tự động bắt gói tin thật khi người dùng thao tác trên trang */
+        if (!criteriaRes || !Array.isArray(criteriaRes.CriteriaTypeDetailsLst) || criteriaRes.CriteriaTypeDetailsLst.length === 0) {
+          setMsg(
+            'Chưa nhận được dữ liệu tiêu chí (RespCode: ' +
+              (criteriaRes ? criteriaRes.RespCode : 'null') +
+              '). Hãy bấm chọn lại Học kỳ "' +
+              semester +
+              '" trên trang iCTSV để LiemCTSV tự bắt phiên...'
+          );
+
+          const captured = await new Promise(function (resolve, reject) {
+            const timer = setTimeout(function () {
+              reject(new Error('Hết thời gian chờ (45s) bắt phiên từ iCTSV.'));
+            }, 45000);
+
+            const origOpen = XMLHttpRequest.prototype.open;
+            const origSend = XMLHttpRequest.prototype.send;
+            const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+
+            XMLHttpRequest.prototype.open = function (method, url) {
+              this._liemUrl = String(url || '');
+              this._liemHeaders = {};
+              return origOpen.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
+              if (this._liemHeaders) this._liemHeaders[k] = v;
+              return origSetHeader.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.send = function (body) {
+              if (this._liemUrl && this._liemUrl.includes('GetCriteriaTypeDetails')) {
+                try {
+                  const parsed = typeof body === 'string' ? JSON.parse(body) : {};
+                  if (parsed.Token) token = parsed.Token;
+                  if (parsed.Signature) signature = parsed.Signature;
+                  if (parsed.UserCode) userCode = parsed.UserCode;
+                  if (this._liemHeaders && this._liemHeaders['Authorization']) {
+                    token = this._liemHeaders['Authorization'];
+                  }
+                } catch (e) {}
+                this.addEventListener('load', function () {
+                  try {
+                    const data = JSON.parse(this.responseText);
+                    if (data && Array.isArray(data.CriteriaTypeDetailsLst) && data.CriteriaTypeDetailsLst.length > 0) {
+                      clearTimeout(timer);
+                      XMLHttpRequest.prototype.open = origOpen;
+                      XMLHttpRequest.prototype.send = origSend;
+                      XMLHttpRequest.prototype.setRequestHeader = origSetHeader;
+                      resolve(data);
+                    }
+                  } catch (e) {}
+                });
+              }
+              return origSend.apply(this, arguments);
+            };
+          });
+
+          criteriaRes = captured;
         }
 
         setMsg('2/3: Đang tải toàn bộ danh sách hoạt động...');
@@ -130,8 +219,6 @@ window.LiemScraper = (function () {
         let totalPages = 1;
         do {
           const actRes = await postReadApi('/CTSV/Activity/GetActivityByUser', {
-            UserCode: userCode,
-            UserName: userCode,
             Search: '',
             NumberRow: 50,
             PageNumber: page,
@@ -172,9 +259,6 @@ window.LiemScraper = (function () {
           await Promise.all(
             batch.map(async function (cid) {
               const r = await postReadApi('/CTSV/Activity/GetActivityByCId', {
-                UserCode: userCode,
-                UserName: userCode,
-                Signature: '',
                 Search: '',
                 NumberRow: 200,
                 PageNumber: 1,
@@ -215,7 +299,13 @@ window.LiemScraper = (function () {
         const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const finalUrl = APP_URL + '#data=' + b64;
 
-        setMsg('Quét thành công ' + allCIds.length + ' tiêu chí! Bấm nút bên dưới để mở kết quả:');
+        setMsg(
+          'Quét xong ' +
+            allCIds.length +
+            ' tiêu chí & ' +
+            actMap.size +
+            ' hoạt động! Bấm nút bên dưới để mở:'
+        );
         const actionsDiv = document.getElementById('liem-ctsv-actions');
         actionsDiv.style.display = 'flex';
         actionsDiv.innerHTML =
@@ -240,7 +330,7 @@ window.LiemScraper = (function () {
 
     const appUrl = targetAppUrl || window.location.origin + window.location.pathname;
     const minifiedFn = scraperRoutine.toString().replace(/\s+/g, ' ');
-    return 'javascript:(' + minifiedFn + ')(' + JSON.stringify(appUrl) + ');';
+    return 'javascript:void((' + minifiedFn + ')(' + JSON.stringify(appUrl) + '));';
   }
 
   function decodeHashData(hash) {
