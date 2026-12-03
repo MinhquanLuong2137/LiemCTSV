@@ -448,8 +448,8 @@
 </div>
 
 <!-- Tách riêng 2 module độc lập để dễ bảo trì -->
-<script src="./optimizer.js"></script>
-<script src="./scraper.js"></script>
+<script src="./optimizer.js?v=6"></script>
+<script src="./scraper.js?v=6"></script>
 <script>
   let currentDataset = null;
   let simulatedAIds = new Set();
@@ -506,22 +506,37 @@
   function renderSimulator() {
     const simList = document.getElementById('simList');
     const simCard = document.getElementById('simCard');
-    const pending = (currentDataset.activities || []).filter(a => a.UAStatus !== 2);
+    const eligibleMap = window.LiemOptimizer.getSemesterEligibleMap(currentDataset);
+
+    // Chỉ lấy các hoạt động chưa duyệt (UAStatus !== 2) MÀ thuộc khung tiêu chí của học kỳ này
+    const pending = (currentDataset.activities || []).filter(
+      a => a.UAStatus !== 2 && eligibleMap.has(a.AId)
+    );
 
     if (pending.length === 0) {
       simCard.classList.add('hidden');
       return;
     }
     simCard.classList.remove('hidden');
-    simList.innerHTML = pending.map(a => `
-      <label class="sim-item">
-        <input type="checkbox" ${simulatedAIds.has(a.AId) ? 'checked' : ''} onchange="toggleSimActivity(${a.AId}, this.checked)" />
-        <div>
-          <div style="font-weight:600;">${escapeHtml(a.AName)}</div>
-          <div style="color:var(--muted); font-size:12px;">Mã: ${a.AId} • ${escapeHtml(a.AType || 'Hoạt động')}</div>
-        </div>
-      </label>
-    `).join('');
+    simList.innerHTML = pending.map(a => {
+      const crits = eligibleMap.get(a.AId) || [];
+      const critTags = crits.map(c => `[#${c.cid}] ${escapeHtml(c.cname)} (+${c.maxPoint}đ)`).join(' • ');
+      const statusLabel = a.UAStatus === 1 ? 'Chờ duyệt minh chứng' : 'Chưa duyệt / Chưa nộp MC';
+      return `
+        <label class="sim-item">
+          <input type="checkbox" ${simulatedAIds.has(a.AId) ? 'checked' : ''} onchange="toggleSimActivity(${a.AId}, this.checked)" />
+          <div>
+            <div style="font-weight:600;">${escapeHtml(a.AName)}</div>
+            <div style="color:var(--muted); font-size:12px; margin-top:2px;">
+              Mã: ${a.AId} • <b>${statusLabel}</b>
+            </div>
+            <div style="color:var(--red-dark); font-size:11.5px; margin-top:3px;">
+              Áp dụng cho: ${critTags}
+            </div>
+          </div>
+        </label>
+      `;
+    }).join('');
   }
 
   function toggleSimActivity(aid, checked) {
@@ -565,8 +580,8 @@
     actions.sort((a, b) => order[a.kind] - order[b.kind]);
 
     const changesCount = actions.filter(x => x.kind === 'add' || x.kind === 'move').length;
-    document.getElementById('actCount').textContent = `${res.validActMap.size} / ${(currentDataset.activities || []).length}`;
-    document.getElementById('actionCount').textContent = `${changesCount} thao tác cần chỉnh trên iCTSV`;
+    document.getElementById('actCount').textContent = `${res.semesterApprovedCount} / ${res.semesterTotalCount}`;
+    document.getElementById('actionCount').textContent = `${changesCount} thao tác cần chỉnh • Tổng mọi kỳ: ${(currentDataset.activities || []).length}`;
 
     const tbody = document.getElementById('actionTableBody');
     tbody.innerHTML = actions.map(item => {

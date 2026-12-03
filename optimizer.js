@@ -1,9 +1,9 @@
 /**
- * LiemCTSV - Module Thuật toán Tính điểm & Tối ưu hóa (optimizer.js)
- * ------------------------------------------------------------------
+ * LiemCTSV - Module Thuật toán Tính điểm & Tối ưu hóa (optimizer.js v6)
+ * ---------------------------------------------------------------------
  * File này độc lập hoàn toàn với giao diện và phần cào dữ liệu.
- * Nếu các học kỳ sau nhà trường thay đổi quy chế tính điểm trần hoặc
- * trọng số tiêu chí, bạn chỉ cần chỉnh sửa logic trong file này.
+ * Lọc chính xác hoạt động thuộc khung tiêu chí của học kỳ đang xét,
+ * tránh lẫn hoạt động tồn đọng từ các học kỳ trước.
  */
 
 window.LiemOptimizer = (function () {
@@ -43,10 +43,42 @@ window.LiemOptimizer = (function () {
     return { total, objective };
   }
 
+  function getSemesterEligibleMap(dataset) {
+    const types = dataset.criteriaTypes || [];
+    const cidToAIds = dataset.cidToAIds || {};
+    const aidToCriteria = new Map();
+
+    types.forEach((ct) => {
+      (ct.CriteriaGroupDetailsLst || []).forEach((cg) => {
+        (cg.UserCriteriaDetailsLst || []).forEach((uc) => {
+          const cInfo = {
+            cid: uc.CId,
+            cname: uc.CName,
+            maxPoint: uc.CMaxPoint,
+            cgname: cg.CGName,
+            cgMax: cg.CGMaxPoint,
+            ctname: ct.CTName,
+            ctMax: ct.CTMaxPoint,
+          };
+          const linked = new Set(cidToAIds[uc.CId] || []);
+          (uc.UserCriteriaActivityLst || []).forEach((x) => linked.add(x.AId));
+
+          linked.forEach((aid) => {
+            if (!aidToCriteria.has(aid)) aidToCriteria.set(aid, []);
+            aidToCriteria.get(aid).push(cInfo);
+          });
+        });
+      });
+    });
+
+    return aidToCriteria;
+  }
+
   function solveOptimization(dataset, extraSimAIds = new Set()) {
     const types = dataset.criteriaTypes || [];
     const activities = dataset.activities || [];
     const cidToAIds = dataset.cidToAIds || {};
+    const aidToCriteria = getSemesterEligibleMap(dataset);
 
     const validActMap = new Map();
     activities.forEach((a) => {
@@ -233,6 +265,16 @@ window.LiemOptimizer = (function () {
 
     dfs(0, 0);
 
+    // Đếm riêng hoạt động thuộc phạm vi học kỳ này để hiển thị chính xác
+    let semesterApprovedCount = 0;
+    let semesterTotalCount = 0;
+    activities.forEach((a) => {
+      if (aidToCriteria.has(a.AId)) {
+        semesterTotalCount++;
+        if (a.UAStatus === APPROVED_STATUS) semesterApprovedCount++;
+      }
+    });
+
     return {
       origTotalScore,
       bestScore,
@@ -242,6 +284,9 @@ window.LiemOptimizer = (function () {
       typeNodes,
       validActMap,
       criteriaList,
+      aidToCriteria,
+      semesterApprovedCount,
+      semesterTotalCount,
     };
   }
 
@@ -406,6 +451,7 @@ window.LiemOptimizer = (function () {
 
   return {
     solveOptimization,
+    getSemesterEligibleMap,
     getDemoData,
   };
 })();
